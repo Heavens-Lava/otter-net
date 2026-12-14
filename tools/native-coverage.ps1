@@ -642,7 +642,7 @@ $siteRules = @(
     @{ File = 'Parser\.cs$'; Text = 'class NotSupportedYet|NotSupportedYet Unsupported'; Category = 'definition'; Why = 'the mechanism itself (the exception and its helper), not a site' }
     @{ File = 'JsCompiler\.(Statements|Expressions)\.cs$|NodeFields\.cs$'; Text = 'compiling'; Category = 'bug guard'; Why = 'a node class with no web compiler case; every node otter-net parses has one (the census above: every kind the parser builds is compiled or refused with otterPS''s own error)' }
     @{ File = 'WebCompiler\.cs$'; Text = 'nested more than'; Category = 'n/a'; Why = 'UI resources nested more than 1,500 deep without a cycle: on Windows PowerShell 5.1 otterPS overflows its stack at about 1,610 levels, but not at a fixed one - the same program rendered in one run and overflowed in the next (measured in CI; SPEC-QUESTIONS F5-6)' }
-    @{ File = '(FileMode|ProjectBuild|DesktopCommand|WebCommand)\.cs$'; Text = 'is not native yet'; Category = 'bug guard'; Why = 'passes on the parser''s or web compiler''s NotSupportedYet: no form throws it any more (every form is native)' }
+    @{ File = '(FileMode|ProjectBuild|DesktopCommand|WebCommand)\.cs$'; Text = 'is not native yet|cannot handle \{unsupported\.Feature\} \(line \{unsupported\.Line\}\)'; Category = 'bug guard'; Why = 'passes on the parser''s or web compiler''s NotSupportedYet: no form throws it any more (every form is native)' }
     @{ File = '(FileMode|ProjectBuild|DesktopCommand|WebCommand)\.cs$'; Text = 'stopped unexpectedly'; Category = 'bug guard'; Why = 'a crash of otter-net''s lexer, parser or web compiler is handed over instead of shown' }
     @{ File = 'AstDump\.cs$'; Text = '.'; Category = 'bug guard'; Why = '-DebugAst of a node class with no table entry; every class has one (tools/NodeCensus maps every node of the corpus)' }
     @{ File = 'Project\.cs$'; Text = 'refused by the JSON reader'; Category = 'bug guard'; Why = 'the two manifest readers disagree; they agree on 2.4 million fuzzed inputs' }
@@ -721,9 +721,7 @@ if ($libStats.Unmapped.Count) { $out.Add(''); $out.Add('**Library functions with
 $out.Add('')
 $out.Add('## Gaps in otter-net, and why')
 $out.Add('')
-$out.Add('Every `NotSupportedYet(` and `OtterNetGap` in `src`. None hands anything to PowerShell any more: each is reported as Otter''s own internal error (')
-$out.Add('parser refuses before anything runs; the web compiler before a page is written;')
-$out.Add('the CLI hands the whole command line to otterPS).')
+$out.Add('The table lists internal error paths in the parser, compiler and CLI. These paths do not delegate execution to otterPS.')
 $out.Add('')
 $out.Add('| Site | Code | Category | Why |')
 $out.Add('|---|---|---|---|')

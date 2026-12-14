@@ -1,0 +1,14 @@
+# otter 1.1
+ada is a thing with name "Ada", score 40, alive true
+ben is a thing with name "Ben", score 91, alive false
+cy is a thing with name "Cy", score 70, alive true
+players are ada and ben and cy
+leaders are players where alive and score >= 40 ordered by score descending take 2 select name
+say leaders
+total is sum of players select score
+say total
+best is first of players ordered by score descending
+say name of best
+eligible is p gives score of p >= 60
+matches are players filter eligible select name
+say matches

@@ -62,6 +62,27 @@ internal static partial class AstDump
 
     static void ShowNode(Node node, int depth, List<string> lines)
     {
+        string prefix = new string(' ', 2 * depth);
+        switch (node)
+        {
+            case InlineExpr fn:
+                lines.Add(prefix + "Inline " + string.Join(", ", fn.Parameters));
+                Show(fn.Body, depth + 1, lines);
+                return;
+            case InlineListExpr list:
+                lines.Add(prefix + "InlineList");
+                Show(list.Items, depth + 1, lines);
+                return;
+            case CollectionExpr query:
+                lines.Add(prefix + "Collection " + query.Terminal);
+                Show(query.Source, depth + 1, lines);
+                Show(query.Stages, depth + 1, lines);
+                return;
+            case CollectionStep step:
+                lines.Add(prefix + step.Operation + (step.Descending ? " descending" : ""));
+                if (step.Argument != null) Show(step.Argument, depth + 1, lines);
+                return;
+        }
         string psClass = PsClass(node);
         if (!Table.TryGetValue(psClass, out var entry))
         {

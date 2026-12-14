@@ -889,10 +889,13 @@ $gates['native-coverage'] = {
         $nodes = [regex]::Match($text, 'native in otter-net \(a syntax class its parser builds\) \| \*\*(\d+)\*\*')
         $kinds = [regex]::Match($text, '\.\.\. with a node class in otterPS 1\.0\.1 \| (\d+)')
         if ($nodes.Success -and $kinds.Success) { $counts['nodeKinds'] = "$($nodes.Groups[1].Value) of $($kinds.Groups[1].Value) native"; if ($nodes.Groups[1].Value -ne $kinds.Groups[1].Value) { $failures += "node kinds: $($counts['nodeKinds'])" } }
+        else { $failures += 'native coverage: missing native or reference syntax node count' }
         $messages = [regex]::Match($text, 'missing \| \*\*(\d+)\*\* / (\d+) / \*\*(\d+)\*\*')
         if ($messages.Success) { $counts['messages.missing'] = [int]$messages.Groups[3].Value; if ([int]$messages.Groups[3].Value -ne 0) { $failures += "messages missing from otter-net: $($messages.Groups[3].Value)" } }
+        else { $failures += 'native coverage: missing message comparison counts' }
         $gaps = [regex]::Match($text, 'reported as Otter''s internal error[^|]*\| (\d+)')
         if ($gaps.Success) { $counts['gaps.internalError'] = [int]$gaps.Groups[1].Value }
+        else { $failures += 'native coverage: missing internal error count' }
     }
     # Every process otter-net's source can start, with what it starts. One
     # that names PowerShell must be a program's own .ps1 (Commands.cs) or a

@@ -178,7 +178,21 @@ const WEB_PARITY_CASES = [
     }
 ];
 
+const preview = (name, expected) => ({
+    name: 'Otter 1.1 ' + name,
+    code: fs.readFileSync(path.join(__dirname, 'preview', name + '.ot'), 'utf8').replace(/\r\n/g, '\n'),
+    expected
+});
+
 const PARITY_CASES = [
+    preview('leaderboard', 'Cy, Ada\n201\nBen\nBen, Cy\n'),
+    preview('functions', '42\n15\n10, 8, 6\n2, 4, 6, 8, 10\n12\n9, 12, 15\n'),
+    preview('aggregates', '3, 1, 2\ntrue true true\n3 2.25 1 3\n3, 1, 2\n18\n4, 8, 12\n3, 1, 2, 3\n'),
+    {
+        name: 'empty collections and short-circuiting',
+        code: '# otter 1.1\nxs are empty\nn is sum of xs\nok is all of xs where it > 0\nnums are 1 and 0\nhit is any of nums where 1 / it > 0\nsay n ok hit\n',
+        expected: '0 true true\n'
+    },
     {
         name: 'hello world',
         code: 'name is "Otter"\nsay "Hello," name\n'
@@ -435,6 +449,11 @@ const PARITY_CASES = [
 ];
 
 const ERROR_CASES = [
+    { name: '1.0.1 does not enable gives', code: 'twice is x gives x times 2\n' },
+    { name: '1.0.1 does not enable queries', code: 'ys are xs where it is 1\n' },
+    { name: 'duplicate parameters', code: '# otter 1.1\nf is (x, x) gives x\n', expectContains: 'different name' },
+    { name: 'fractional take', code: '# otter 1.1\nxs are 1 and 2\nys are xs take 1.5\n', expectContains: 'whole number' },
+    { name: 'scalar collection', code: '# otter 1.1\nx is 1\nys are x select it\n', expectContains: 'list' },
     {
         name: 'syntax error (incomplete condition)',
         code: 'if 1 is\n    say "broken"\n.\n',
@@ -458,6 +477,7 @@ const ERROR_CASES = [
 ];
 
 const SANDBOX_CASES = [
+    { name: 'collection budget', code: '# otter 1.1\nxs are 1 and 2 and 3\nys are xs map (x gives x times 2)\n', maxSteps: 3, expectCode: 'OTTER_PLAYGROUND_STEP_LIMIT' },
     {
         name: 'infinite loop halted by step budget',
         code: 'i is 0\nwhile true\n    i is i plus 1\n.\n',
@@ -533,6 +553,7 @@ const TEST_HTML = `<!DOCTYPE html>
     const res = await callWorker({ type: 'compileWeb', source, title });
     return res.payload;
   };
+  window.__village = async source => (await callWorker({ type: 'village', source })).payload;
   window.__otterRun = async (source, stdin = '', maxSteps = 250000, timeoutMs = 3000, maxOutputBytes = 65536) => {
     const res = await callWorker({ type: 'run', source, stdin, maxSteps, timeoutMs, maxOutputBytes });
     return res.payload;
@@ -696,6 +717,22 @@ async function main() {
         console.log(`[PASS] Browser WASM Worker initialized: ${version}`);
         passed++;
 
+        const village = source => cdp.evaluate('window.__village(' + JSON.stringify(source) + ')');
+        const demo = await village('n is 3\nbuildCabins n\npaintSky "dawn"\nsnowfall 500\nnorthernLights 100\nsay "ok"');
+        assert.deepEqual(demo.village, { sky: 'dawn', cabins: 3, snow: 500, aurora: 100 });
+        assert.equal(demo.stdout, 'ok\n');
+        for (const invalid of ['snowfall 501', 'paintSky "noon"', 'buildCabins 0', 'northernLights 101']) {
+            const bad = await village(invalid);
+            assert.equal(bad.ok, false);
+            assert.equal(bad.diagnostics[0].line, 1);
+            assert.equal(bad.village, undefined);
+        }
+        assert.deepEqual((await village('say "night"')).village,
+            { sky: 'night', cabins: 1, snow: 0, aurora: 0 });
+        assert.equal((await cdp.evaluate('window.__otterRun("snowfall 42")')).ok, false);
+        console.log('  [PASS] Winterhaven scene, diagnostics and host isolation');
+        passed++;
+
         for (const tc of PARITY_CASES) {
             const cli = runCanonicalCli(tc.code, tc.stdin || '');
             assert.equal(cli.ok, true, `Canonical CLI failed on parity case '${tc.name}': ${cli.stderr}`);
@@ -708,6 +745,11 @@ async function main() {
                 cli.stdout,
                 `STDOUT MISMATCH on '${tc.name}'!\nCLI:  ${JSON.stringify(cli.stdout)}\nWASM: ${JSON.stringify(wasm.stdout)}`
             );
+            if (tc.expected !== undefined) {
+                assert.equal(wasm.stdout, tc.expected, tc.name);
+                const page = await cdp.evaluate('window.__otterCompileWeb(' + JSON.stringify(tc.code) + ', "Preview")');
+                assert.equal(page.ok, true, JSON.stringify(page.diagnostics));
+            }
             console.log(`  [PASS] parity: ${tc.name} (${wasm.elapsedMs} ms, ${wasm.stepsExecuted} steps)`);
             passed++;
         }

@@ -552,6 +552,14 @@ public static partial class LanguageService
         var items = new List<CompletionItem>(CoreKeywords);
         var seenSymbols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var k in CoreKeywords) seenSymbols.Add(k.Label);
+        if (Lexer.PreviewEnabled(source))
+        {
+            foreach (string keyword in new[] { "gives", "where", "select", "map", "filter", "ordered by",
+                "descending", "ascending", "take", "skip", "distinct", "group by", "reduce", "it", "sum of", "count of",
+                "average of", "minimum of", "maximum of", "all of", "none of", "any of" })
+                if (seenSymbols.Add(keyword))
+                    items.Add(new CompletionItem(keyword, "Keyword", "Otter 1.1 preview", keyword + " ", "Collection expressions and inline functions"));
+        }
 
         string[] lines = source.Replace("\r\n", "\n").Split('\n');
         for (int i = 0; i < lines.Length; i++)

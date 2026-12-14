@@ -52,6 +52,9 @@ sealed partial class JsCompiler
     {
         switch (expr)
         {
+            case InlineExpr inline: return InlineFunction(inline);
+            case InlineListExpr list: return "[" + string.Join(", ", list.Items.Select(Expression)) + "]";
+            case CollectionExpr query: return Collection(query);
             case LiteralExpr literal:
             {
                 object? val = literal.Value;
@@ -65,6 +68,13 @@ sealed partial class JsCompiler
             case VariableExpr variable:
                 if (string.Equals(variable.Name, "empty", StringComparison.OrdinalIgnoreCase)) return "\"\"";
                 if (string.Equals(variable.Name, "gone", StringComparison.OrdinalIgnoreCase)) return "null";
+                if (inlineNames != null && inlineNames.TryGetValue(variable.Name, out string? parameter)) return parameter;
+                if (implicitItem)
+                {
+                    if (variable.Name == "it") return "$item";
+                    string key = variable.Name;
+                    return $"($item?.__otterThing && Object.hasOwn($item.props, '{key}') ? $item.props['{key}'] : {key})";
+                }
                 return variable.Name;
             case PropertyAccessExpr access:
                 return PropertyAccess(access);
@@ -383,7 +393,7 @@ sealed partial class JsCompiler
         string propOriginal = access.Property;
         string prop = propOriginal.ToLowerInvariant();
         Expr target = access.Target;
-        bool isVar = target is VariableExpr;
+        bool isVar = target is VariableExpr v && !implicitItem && inlineNames?.ContainsKey(v.Name) != true;
         string targetName = target is VariableExpr variable ? variable.Name : "";
         string targetJs = Expression(target);
         string uiId = isVar ? UiRef(targetName) : $"'{targetName}'";

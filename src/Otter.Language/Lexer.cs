@@ -109,9 +109,16 @@ public static class Lexer
 
     static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
+    internal static bool PreviewEnabled(string source)
+    {
+        int newline = source.IndexOf('\n');
+        return source.AsSpan(0, newline < 0 ? source.Length : newline).TrimStart('\uFEFF').TrimEnd('\r').SequenceEqual("# otter 1.1");
+    }
+
     public static IReadOnlyList<Token> Tokenize(string source)
     {
-        var all = new List<Token>();
+        bool preview = PreviewEnabled(source);
+        List<Token> all = preview ? new PreviewTokens() : new List<Token>();
         int indentLevel = 0;
         // PowerShell: $Source -split "`r?`n"
         string[] lines = source.Replace("\r\n", "\n").Split('\n');
@@ -123,6 +130,11 @@ public static class Lexer
             string content = line.Substring(characters);
             if (IsBlankOrComment(content)) continue;
 
+            if (preview && content.StartsWith("|>", StringComparison.Ordinal) && all.Count > 0 && all[^1].Kind == TokenKind.Newline)
+            {
+                all.RemoveAt(all.Count - 1);
+                level = indentLevel;
+            }
             if (level > indentLevel + 1)
             {
                 throw new OtterError("Indentation cannot jump more than one level at a time.", lineNumber, "lexer", 1, line, "Indent one level at a time.");
@@ -136,7 +148,7 @@ public static class Lexer
             }
             else
             {
-                all.AddRange(LineTokens(content, lineNumber, characters));
+                all.AddRange(LineTokens(content, lineNumber, characters, preview));
             }
             all.Add(new Token(TokenKind.Newline, "", null, lineNumber, line.Length + 1));
         }
@@ -173,7 +185,7 @@ public static class Lexer
         return (level, index);
     }
 
-    static List<Token> LineTokens(string text, int lineNumber, int columnOffset)
+    static List<Token> LineTokens(string text, int lineNumber, int columnOffset, bool preview)
     {
         var tokens = new List<Token>();
         int index = 0;
@@ -261,6 +273,23 @@ public static class Lexer
             {
                 throw new OtterError("Otter does not use periods to access properties.", lineNumber, "lexer", column, text,
                     "Use \"name of person\" instead of \"person.name\".");
+            }
+
+            if (preview && (character is '(' or ')' or '<' or '>' ||
+                character == '|' && index + 1 < text.Length && text[index + 1] == '>'))
+            {
+                int size = character == '|' || (character is '<' or '>' && index + 1 < text.Length && text[index + 1] == '=') ? 2 : 1;
+                string op = text.Substring(index, size);
+                var kind = op switch
+                {
+                    "<" => TokenKind.IsLessThan, ">" => TokenKind.IsGreaterThan,
+                    "<=" => TokenKind.IsAtMost, ">=" => TokenKind.IsAtLeast,
+                    _ => TokenKind.Identifier
+                };
+                tokens.Add(new Token(kind, op, null, lineNumber, column));
+                index += size;
+                isStatementHead = false;
+                continue;
             }
 
             // Commas are punctuation for the multi-item `put` form, carried as

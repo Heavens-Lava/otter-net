@@ -14,7 +14,7 @@ import tempfile
 def main():
     script_dir = os.path.dirname(os.path.abspath(__file__))
     root_dir = os.path.dirname(script_dir)
-    cli_dll = os.path.join(root_dir, "src", "Otter.Cli", "bin", "Debug", "net10.0", "otter.dll")
+    cli_dll = os.path.join(root_dir, "src", "Otter.Cli", "bin", os.environ.get("OTTER_TEST_CONFIGURATION", "Debug"), "net10.0", "otter.dll")
 
     # Create temporary Otter script to debug
     code = (

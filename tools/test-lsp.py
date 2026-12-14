@@ -6,6 +6,7 @@ references, rename, formatting, and workspace symbols.
 """
 
 import sys
+from pathlib import Path
 import os
 import json
 import subprocess
@@ -16,7 +17,7 @@ def main():
     root_dir = os.path.dirname(script_dir)
     
     # Locate executable or run via dotnet
-    cli_dll = os.path.join(root_dir, "src", "Otter.Cli", "bin", "Debug", "net10.0", "otter.dll")
+    cli_dll = os.path.join(root_dir, "src", "Otter.Cli", "bin", os.environ.get("OTTER_TEST_CONFIGURATION", "Debug"), "net10.0", "otter.dll")
     if not os.path.exists(cli_dll):
         print(f"ERROR: Cannot find {cli_dll}. Run dotnet build first.", file=sys.stderr)
         sys.exit(1)
@@ -107,7 +108,7 @@ def main():
         print("\nStep 1: Testing 'initialize' request...")
         init_id = send_request("initialize", {
             "processId": os.getpid(),
-            "rootUri": f"file://{root_dir}",
+            "rootUri": Path(root_dir).as_uri(),
             "capabilities": {}
         })
         init_resp = read_message()
@@ -129,7 +130,8 @@ def main():
 
         # 3. textDocument/didOpen with syntax error -> publishDiagnostics
         print("\nStep 3: Testing 'textDocument/didOpen' with invalid code...")
-        doc_uri = f"file://{root_dir}/test_sample.ot"
+        # A valid alternate encoding must survive the workspace edit unchanged.
+        doc_uri = Path(root_dir, "test_sample.ot").as_uri().replace("test_sample.ot", "test%5Fsample.ot")
         invalid_code = "if is 10\n    say \"broken\"\n.\n"
         send_notification("textDocument/didOpen", {
             "textDocument": {
@@ -240,7 +242,7 @@ def main():
 
         # 10. textDocument/formatting
         print("\nStep 10: Testing 'textDocument/formatting'...")
-        unformatted_uri = f"file://{root_dir}/test_unformatted.ot"
+        unformatted_uri = Path(root_dir, "test_unformatted.ot").as_uri()
         unformatted_code = "if score is 10\nsay \"ten\"\n.\n"
         send_notification("textDocument/didOpen", {
             "textDocument": {
@@ -322,7 +324,7 @@ def main():
         print("\nStep 14: Testing Schema v2 Pack contract awareness (completion, hover, definition)...")
         repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         pack_consumer_path = os.path.join(repo_root, "examples", "_lsp_pack_test_tmp.ot")
-        pack_consumer_uri = "file://" + pack_consumer_path.replace("\\", "/")
+        pack_consumer_uri = Path(pack_consumer_path).as_uri()
         pack_code = (
             "use \"../library/packs/otter-official/math-utils/src/main.ot\"\n"
             "val is clamp 15 0 10\n"

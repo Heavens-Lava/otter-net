@@ -21,6 +21,10 @@ static class NodeFields
 
     public static (string Name, object? Value)[] Of(object node) => node switch
     {
+        InlineExpr n => [("Parameters", n.Parameters), ("Body", n.Body)],
+        InlineListExpr n => [("Items", n.Items)],
+        CollectionExpr n => [("Source", n.Source), ("Stages", n.Stages), ("Terminal", n.Terminal)],
+        CollectionStep n => [("Operation", n.Operation), ("Argument", n.Argument), ("Descending", n.Descending)],
         LiteralExpr n => [("Value", n.Value)],
         VariableExpr n => [("Name", n.Name)],
         MathExpr n => [("Left", n.Left), ("Op", n.Op), ("Right", n.Right)],

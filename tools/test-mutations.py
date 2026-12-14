@@ -16,9 +16,11 @@ def run_cmd(cmd, cwd=None):
     return p.returncode, p.stdout, p.stderr
 
 def get_otter_cmd(root_dir):
-    cli_dll = os.path.join(root_dir, "src", "Otter.Cli", "bin", "Debug", "net10.0", "otter.dll")
+    cli_dll = os.path.join(root_dir, "src", "Otter.Cli", "bin", os.environ.get("OTTER_TEST_CONFIGURATION", "Debug"), "net10.0", "otter.dll")
     if os.path.exists(cli_dll):
         return ["dotnet", cli_dll]
+    if "OTTER_TEST_CONFIGURATION" in os.environ:
+        raise FileNotFoundError(f"Build the selected Otter CLI before testing: {cli_dll}")
     return ["otter"]
 
 def test_mutation(otter_cmd, root_dir, pack_name, original_target, mutated_replacement, test_name, idx):

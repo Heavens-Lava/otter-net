@@ -14,6 +14,12 @@ tens of milliseconds instead of seconds and needs nothing installed.
 > Use the [released Otter](https://otterprogramming.com/download/) to write
 > programs.
 
+## Experimental 1.1 syntax
+
+[Try collection expressions and inline functions](docs/COLLECTIONS_PREVIEW.md)
+with the local C# engine. Only files beginning with `# otter 1.1` opt in.
+The compatibility goals below apply to the default 1.0.1 grammar.
+
 ## What "the same language" means
 
 - No new syntax and no new features. otterPS's `SPEC-DECISIONS.md` is the

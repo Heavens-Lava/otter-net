@@ -3,6 +3,16 @@
     "name": "Otter",
     "scopeName": "source.otter",
     "patterns": [
+        {
+            "name": "meta.preview.otter",
+            "begin": "\\A# otter 1\\.1\\r?$",
+            "beginCaptures": { "0": { "name": "comment.line.number-sign.otter" } },
+            "end": "\\z",
+            "patterns": [
+                { "name": "keyword.operator.collection.otter", "match": "(?i)\\b(gives|where|filter|map|select|ordered by|sort by|ascending|descending|take|skip|distinct|group by|reduce|it|(?:any|all|none|sum|average|count|minimum|maximum) of)\\b|\\|>|[<>]=?" },
+                { "include": "$self" }
+            ]
+        },
         { "include": "#comments" },
         { "include": "#strings" },
         { "include": "#numbers" },

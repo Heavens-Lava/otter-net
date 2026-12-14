@@ -1337,6 +1337,7 @@ public sealed partial class Parser
         if (Is(TokenKind.Is))
         {
             Read();
+            if (tokens is PreviewTokens && PreviewAhead()) return ReadPreviewAssignment(name);
             // D110: `card is panel with draggable is true` - the article is
             // optional, but only for "panel ... with".
             bool isBarePanel = Current.Kind == TokenKind.Identifier && Same(Current.Text, "panel") && IsAt(1, TokenKind.With);
@@ -1387,6 +1388,7 @@ public sealed partial class Parser
                 Expect(TokenKind.Newline, "I expected the empty list definition to end here.");
                 return new ListDefStmt(name.Text, Array.Empty<Expr>(), name.Line);
             }
+            if (tokens is PreviewTokens && !Is(TokenKind.Newline)) return ReadPreviewAssignment(name);
             return new ListDefStmt(name.Text, ReadListItems(), name.Line);
         }
         // Resolved from declared function names: "double 5 make result" is a
@@ -1947,6 +1949,13 @@ public sealed partial class Parser
     // property's target belongs, which may start with `the`.
     Expr ReadValue(bool propertyTarget = false)
     {
+        if (tokens is PreviewTokens && previewParameters?.Contains(Current.Text) == true && !Is(TokenKind.String))
+        {
+            var parameter = Read();
+            return new VariableExpr(parameter.Text, parameter.Line);
+        }
+        if (tokens is PreviewTokens && Word(Current, ")", "(", "|>", ","))
+            throw Error("Expected a value here.", Current);
         SkipReadabilityArticle(propertyTarget);
         Token token = Current;
         if ((TryReadSystemValue(token) ?? TryReadNetworkValue(token) ?? TryReadDataValue(token) ?? TryReadUiValue(token)) is { } areaValue)
@@ -2306,7 +2315,7 @@ public sealed partial class Parser
             position = saved;
         }
         Expr left = ReadConditionOperand();
-        if (left is MathExpr && (!OrdinaryComparisonAhead() || StatePredicateAhead()))
+        if (!readingPreviewBody && left is MathExpr && (!OrdinaryComparisonAhead() || StatePredicateAhead()))
         {
             throw Error("Arithmetic in a condition must be followed by an ordinary comparison.", Current,
                 "Compare the arithmetic result using is, is not, is at least, is at most, is greater than, or is less than.");

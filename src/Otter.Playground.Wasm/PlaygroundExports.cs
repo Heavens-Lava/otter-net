@@ -98,6 +98,49 @@ public static partial class PlaygroundExports
         int maxSteps = DefaultMaxSteps,
         int timeoutMs = DefaultTimeoutMs,
         int maxOutputBytes = DefaultMaxOutputBytes)
+        => Execute(source, stdinLines, maxSteps, timeoutMs, maxOutputBytes, null);
+
+    [JSExport]
+    public static string RunVillage(string source)
+        => Execute(source, "", DefaultMaxSteps, DefaultTimeoutMs, DefaultMaxOutputBytes, new Village());
+
+    private sealed class Village
+    {
+        public string Sky = "night";
+        public int Snow = 0;
+        public int Cabins = 1;
+        public int Aurora = 0;
+
+        public Dictionary<string, Func<object?, string?>> Commands() => new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["paintSky"] = value =>
+            {
+                if (value is not ("night" or "dawn")) return "paintSky expects night or dawn.";
+                Sky = (string)value;
+                return null;
+            },
+            ["snowfall"] = value => Set(value, 0, 500, ref Snow),
+            ["buildCabins"] = value => Set(value, 1, 9, ref Cabins),
+            ["northernLights"] = value => Set(value, 0, 100, ref Aurora)
+        };
+
+        static string? Set(object? value, int min, int max, ref int field)
+        {
+            if (value is int or long or double or decimal)
+            {
+                double n = Convert.ToDouble(value);
+                if (n >= min && n <= max && n == Math.Truncate(n))
+                {
+                    field = (int)n;
+                    return null;
+                }
+            }
+            return $"Use a whole number from {min} to {max}.";
+        }
+    }
+
+    private static string Execute(string source, string? stdinLines, int maxSteps,
+        int timeoutMs, int maxOutputBytes, Village? village)
     {
         string normalizedSource = (source ?? "").Replace("\r\n", "\n");
         int stepCap = maxSteps > 0 ? Math.Min(maxSteps, 1_000_000) : DefaultMaxSteps;
@@ -121,34 +164,38 @@ public static partial class PlaygroundExports
 
         try
         {
+            void CheckBudget(int line)
+            {
+                steps++;
+                if (steps > stepCap)
+                {
+                    throw new PlaygroundAbortException(
+                        $"Execution stopped after {stepCap:N0} statements (playground safety limit). Check for an infinite loop.",
+                        line,
+                        "OTTER_PLAYGROUND_STEP_LIMIT"
+                    );
+                }
+                if ((steps & 255) == 0 && sw.ElapsedMilliseconds > timeCap)
+                {
+                    throw new PlaygroundAbortException(
+                        $"Execution timed out after {timeCap} ms (playground safety limit).",
+                        line,
+                        "OTTER_PLAYGROUND_TIMEOUT"
+                    );
+                }
+            }
+
             var interpreter = new Interpreter(output, input, normalizedSource, Array.Empty<string>(), echoInput: true)
             {
                 SandboxMode = true,
-                StatementHook = (stmt, _) =>
-                {
-                    steps++;
-                    if (steps > stepCap)
-                    {
-                        throw new PlaygroundAbortException(
-                            $"Execution stopped after {stepCap:N0} statements (playground safety limit). Check for an infinite loop.",
-                            stmt.Line,
-                            "OTTER_PLAYGROUND_STEP_LIMIT"
-                        );
-                    }
-                    if ((steps & 255) == 0 && sw.ElapsedMilliseconds > timeCap)
-                    {
-                        throw new PlaygroundAbortException(
-                            $"Execution timed out after {timeCap} ms (playground safety limit).",
-                            stmt.Line,
-                            "OTTER_PLAYGROUND_TIMEOUT"
-                        );
-                    }
-                }
+                HostCommands = village?.Commands(),
+                StatementHook = (stmt, _) => CheckBudget(stmt.Line),
+                CollectionWorkHook = CheckBudget
             };
 
             interpreter.Run(program);
             sw.Stop();
-            return SerializeResult(true, output.GetText(), diagnostics, sw.Elapsed.TotalMilliseconds, steps, output.WasTruncated);
+            return SerializeResult(true, output.GetText(), diagnostics, sw.Elapsed.TotalMilliseconds, steps, output.WasTruncated, village: village);
         }
         catch (PlaygroundAbortException abort)
         {
@@ -303,7 +350,7 @@ public static partial class PlaygroundExports
         double elapsedMs,
         int stepsExecuted,
         bool truncated,
-        bool hasUi = false)
+        bool hasUi = false, Village? village = null)
     {
         using var stream = new MemoryStream();
         using (var writer = new Utf8JsonWriter(stream))
@@ -311,6 +358,15 @@ public static partial class PlaygroundExports
             writer.WriteStartObject();
             writer.WriteBoolean("ok", ok);
             writer.WriteString("stdout", stdout);
+            if (village != null)
+            {
+                writer.WriteStartObject("village");
+                writer.WriteString("sky", village.Sky);
+                writer.WriteNumber("snow", village.Snow);
+                writer.WriteNumber("cabins", village.Cabins);
+                writer.WriteNumber("aurora", village.Aurora);
+                writer.WriteEndObject();
+            }
             writer.WriteBoolean("hasUi", hasUi);
             writer.WriteNumber("elapsedMs", Math.Round(elapsedMs, 2));
             writer.WriteNumber("stepsExecuted", stepsExecuted);

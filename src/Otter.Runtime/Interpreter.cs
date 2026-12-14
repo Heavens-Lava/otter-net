@@ -1276,6 +1276,12 @@ public sealed partial class Interpreter
         GuardSandboxExpression(expression);
         switch (expression)
         {
+            case InlineExpr fn:
+                return new Closure(fn, scope);
+            case InlineListExpr items:
+                return new OtterList(items.Items.Select(item => Evaluate(item, scope)));
+            case CollectionExpr collectionExpression:
+                return EvaluateCollection(collectionExpression, scope);
             case LiteralExpr literal:
                 return literal.Value;
             case VariableExpr variable:
@@ -1663,14 +1669,32 @@ public sealed partial class Interpreter
         }
     }
 
+    // Hosts may supply single-argument commands. User definitions take precedence.
+    public IReadOnlyDictionary<string, Func<object?, string?>>? HostCommands { get; init; }
+
     object? Call(CallExpr call, Scope scope)
     {
         string name = call.Name;
         if (!scope.Has(name))
         {
+            if (HostCommands != null && HostCommands.TryGetValue(name, out var command))
+            {
+                if (call.Arguments.Count != 1)
+                    throw RuntimeError($"{name} needs one value.", call.Line);
+                var error = command(Evaluate(call.Arguments[0], scope));
+                if (error != null) throw RuntimeError(error, call.Line);
+                return null;
+            }
             throw RuntimeError($"Otter could not find anything called \"{name}\".", call.Line, $"to {name}");
         }
-        if (scope.Get(name) is not OtterFunction function)
+        object? callable = scope.Get(name);
+        if (callable is Closure closure)
+        {
+            if (closure.Function.Parameters.Length != call.Arguments.Count)
+                throw RuntimeError($"{name} needs {closure.Function.Parameters.Length} arguments.", call.Line);
+            return InvokeInline(closure, call.Arguments.Select(expr => Evaluate(expr, scope)).ToArray());
+        }
+        if (callable is not OtterFunction function)
         {
             throw RuntimeError($"\"{name}\" is not something Otter can do - it holds {Values.TypeName(scope.Get(name))}.", call.Line);
         }

@@ -1,0 +1,18 @@
+# otter 1.1
+numbers are 1 and 2 and 3 and 4 and 5
+double is x gives x times 2
+addNumbers is (a, b) gives a plus b
+answer is double 21
+say answer
+total is addNumbers 7 and 8
+say total
+results are numbers where it >= 2 ordered by it descending take 3 select it times 2
+say results
+mapped are numbers map double
+say mapped
+sumValue is sum of numbers where it > 2
+say sumValue
+selected are numbers
+    |> filter (x gives x > 2)
+    |> map (x gives x * 3)
+say selected

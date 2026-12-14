@@ -28,10 +28,12 @@ def run_cmd(cmd, cwd=None, input_text=None, timeout=10):
     return p.returncode, stdout, stderr
 
 def get_otter_cmd(root_dir):
-    cli_dll = os.path.join(root_dir, "src", "Otter.Cli", "bin", "Debug", "net10.0", "otter.dll")
+    cli_dll = os.path.join(root_dir, "src", "Otter.Cli", "bin", os.environ.get("OTTER_TEST_CONFIGURATION", "Debug"), "net10.0", "otter.dll")
     if os.path.exists(cli_dll):
         return ["dotnet", cli_dll]
     # Fallback to global otter
+    if "OTTER_TEST_CONFIGURATION" in os.environ:
+        raise FileNotFoundError(f"Build the selected Otter CLI before testing: {cli_dll}")
     return ["otter"]
 
 def main():

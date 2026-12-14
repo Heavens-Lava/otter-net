@@ -43,6 +43,11 @@ self.addEventListener('message', async (event) => {
       self.postMessage({ id, type: 'result', payload: JSON.parse(raw) });
       return;
     }
+    if (type === 'village') {
+      const payload = JSON.parse(api.RunVillage(String(msg.source ?? '')));
+      self.postMessage({ id, type: 'result', payload });
+      return;
+    }
     if (type === 'run') {
       const raw = api.RunSource(
         String(msg.source ?? ''),

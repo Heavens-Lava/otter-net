@@ -15,6 +15,7 @@ Executes the full 10-step developer verification flow:
 """
 
 import sys
+from pathlib import Path
 import os
 import json
 import subprocess
@@ -50,12 +51,10 @@ def read_lsp_msg(proc, timeout=5.0):
 def main():
     script_dir = os.path.dirname(os.path.abspath(__file__))
     root_dir = os.path.dirname(script_dir)
-    cli_dll = os.path.join(root_dir, "src", "Otter.Cli", "bin", "Debug", "net10.0", "otter.dll")
+    cli_dll = os.path.join(root_dir, "src", "Otter.Cli", "bin", os.environ.get("OTTER_TEST_CONFIGURATION", "Debug"), "net10.0", "otter.dll")
 
-    test_dir = os.path.join(root_dir, "scratch", "m5_verification_project")
-    if os.path.exists(test_dir):
-        shutil.rmtree(test_dir)
-    os.makedirs(test_dir, exist_ok=True)
+    import tempfile
+    test_dir = tempfile.mkdtemp(prefix="otter-integration-")
 
     print("=" * 65)
     print(" Otter Phase 5: Milestone 5 End-to-End Integration Verification")
@@ -84,7 +83,10 @@ def main():
             text=True
         )
         app_dir = os.path.join(test_dir, "verify_app")
-        record(1, "Create and open Otter project", p_create.returncode == 0 and os.path.isdir(app_dir))
+        created = p_create.returncode == 0 and os.path.isdir(app_dir)
+        record(1, "Create and open Otter project", created, p_create.stderr or p_create.stdout)
+        if not created:
+            raise SystemExit(1)
 
         # Step 2: Real-time syntax diagnostics
         print("\n--- Step 2: Real-time Syntax Diagnostics ---")
@@ -100,11 +102,11 @@ def main():
             "jsonrpc": "2.0",
             "id": 1,
             "method": "initialize",
-            "params": {"rootUri": f"file://{app_dir}"}
+            "params": {"rootUri": Path(app_dir).as_uri()}
         })
         _ = read_lsp_msg(lsp_proc) # init response
 
-        bad_file_uri = f"file://{app_dir}/broken.ot"
+        bad_file_uri = Path(app_dir, "broken.ot").as_uri()
         send_lsp_msg(lsp_proc, {
             "jsonrpc": "2.0",
             "method": "textDocument/didOpen",
@@ -131,7 +133,7 @@ def main():
             "finalAmount is calculateDiscount 100 and 20\n"
             "say \"Final discount:\" finalAmount\n"
         )
-        sample_file_uri = f"file://{app_dir}/main.ot"
+        sample_file_uri = Path(app_dir, "main.ot").as_uri()
         send_lsp_msg(lsp_proc, {
             "jsonrpc": "2.0",
             "method": "textDocument/didOpen",
@@ -191,6 +193,11 @@ def main():
         changes = ren_resp.get("result", {}).get("changes", {}).get(sample_file_uri, [])
         new_source = changes[0].get("newText", "") if changes else ""
         record(5, "Rename symbol safely with workspace edit", "computeDiscount" in new_source and "calculateDiscount" not in new_source)
+
+        if not new_source:
+            lsp_proc.kill()
+            lsp_proc.wait()
+            raise RuntimeError(f"Rename returned no source: {ren_resp}")
 
         # Apply renamed source to disk
         main_ot_path = os.path.join(app_dir, "main.ot")

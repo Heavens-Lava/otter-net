@@ -375,6 +375,29 @@ jobs:
       - name: Value-First Property Syntax & UI Validation Verification
         run: python3 tests/language/test_value_first_properties.py
 
+  windows-release-tooling:
+    name: Windows Release CLI and developer workflows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      OTTER_TEST_CONFIGURATION: Release
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: dotnet build otter-net.sln -c Release -warnaserror
+      - run: python tools/verify-bundle-integrity.py
+      - run: python tools/test-lsp.py
+      - run: python tools/test-dap.py
+      - run: python tools/verify-integration.py
+      - run: python tools/test-reliability.py
+      - run: python tools/test-mutations.py
+
   tooling-vscode-lsp-dap:
     name: Tooling (VS Code Extension, LSP & DAP)
     runs-on: ubuntu-latest

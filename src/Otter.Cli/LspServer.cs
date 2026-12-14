@@ -578,14 +578,16 @@ internal static partial class LspServer
             foreach (string file in allFiles)
             {
                 string fUri = PathToUri(file);
-                string fSource = GetDocumentSource(fUri);
+                // Keep the client's exact URI and unsaved buffer for the active edit.
+                bool active = string.Equals(file, filePath, StringComparison.OrdinalIgnoreCase);
+                string fSource = active ? source : GetDocumentSource(fUri);
                 if (string.IsNullOrEmpty(fSource)) continue;
 
-                if (string.Equals(file, filePath, StringComparison.OrdinalIgnoreCase))
+                if (active)
                 {
                     int lastLineIdx = Math.Max(0, sourceLines.Length - 1);
                     int lastLineLen = sourceLines.Length > 0 ? sourceLines[^1].Length : 0;
-                    changes[fUri] = new JsonArray
+                    changes[uri] = new JsonArray
                     {
                         new JsonObject
                         {

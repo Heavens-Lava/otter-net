@@ -1,0 +1,24 @@
+# otter 1.1
+values are 3 and 1 and 2 and 3
+unique are distinct values
+say unique
+allGood is all of values where it > 0
+noGood is none of values where it > 5
+someGood is any of values where it is 1
+say allGood noGood someGood
+n is count of values where it >= 2
+avg is average of values
+lo is minimum of values
+hi is maximum of values
+say n avg lo hi
+groups are values group by it
+keys are groups select key
+say keys
+product is values reduce (a, b) gives a times b
+say product
+factor is 3
+scale is x gives x times factor
+factor is 4
+shifted are values skip 1 map scale
+say shifted
+say values

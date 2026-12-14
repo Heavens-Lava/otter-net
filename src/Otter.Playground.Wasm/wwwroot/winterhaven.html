@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Winterhaven • Otter Playground</title>
+<style>
+*{box-sizing:border-box}body{background:#09131e;color:#ebf4ff;font:16px system-ui;margin:5vw auto;width:min(92%,1260px)}
+header,nav{display:flex;align-items:center;gap:12px}header{color:#7ee5cf;letter-spacing:3px;font:bold 13px monospace}
+h1{font:normal clamp(40px,6vw,76px) Georgia;margin:30px 0 8px}
+p,small{color:#abc1d6;line-height:1.6}main{display:grid;grid-template-columns:36% 64%;border:1px solid #304055;border-radius:18px;overflow:hidden;background:#101e2d;margin:28px 0}
+section{padding:21px;min-width:0}button{background:#213549;color:white;padding:10px 14px;border:none;border-radius:8px;cursor:pointer}
+#run{background:#80ebce;color:#082031;font-weight:bold}label{margin-right:auto}
+textarea,pre{width:100%;font:16px/1.65 Consolas,monospace;color:#ffdaa2;background:transparent;border:none;margin:18px 0;padding:4px;resize:vertical}
+pre{font-size:14px;color:#95e6d6;white-space:pre-wrap;overflow-wrap:anywhere;max-height:110px;overflow:auto;margin:6px 0}
+canvas{width:100%;height:100%;min-height:410px;object-fit:cover;background:#142443}
+@media(max-width:850px){main{display:flex;flex-direction:column-reverse}canvas{min-height:0;height:auto}section{padding:15px}}
+
+body{margin:3vw auto;background:radial-gradient(ellipse at top right,#142c40,transparent 60%),#08111d}
+.tools{display:flex;gap:9px;flex-wrap:wrap}
+#motion{margin-left:auto}
+button:hover{filter:brightness(1.3)}
+main{margin:16px 0;box-shadow:0 22px 60px #0004}
+section{background:linear-gradient(135deg,#142539,#0d1827)}
+textarea{font-size:17px;background:#08131f99;padding:14px;border-radius:10px;resize:none}
+code{color:#80ebce}summary{cursor:pointer}details{padding:10px 0 24px}
+@media(max-width:850px){#motion{margin-left:0}textarea{font-size:15px}h1{margin-top:16px}}
+</style>
+<header>◈ OTTER STUDIO &nbsp; / &nbsp; LANDSCAPES</header>
+<h1>Winterhaven</h1>
+<p>Write a few lines of Otter to light up a mountain valley. Edit the program and press Run.</p>
+<div class="tools"><button id="dawn">First light</button><button id="storm">Snowstorm</button><button id="preview">Otter 1.1 · Collections</button>
+<button id="motion">Pause snow</button><button id="save">Save .ot</button><button id="photo">Snapshot</button></div>
+<main><section>
+<nav><label for="code">village.ot</label><button id="reset">Reset</button><button id="run">▶ Run</button></nav>
+<textarea spellcheck="false" id="code" rows="9">homes is 5
+
+paintSky "night"
+northernLights 85
+snowfall 160
+buildCabins homes
+
+say "Welcome to Winterhaven"</textarea>
+<small>Console · Ctrl + Enter to run</small>
+<pre role="status" id="out"></pre>
+<small id="stats"></small>
+</section><canvas width="1440" height="1080" aria-label="Winterhaven preview"></canvas></main>
+<details open><summary>Winterhaven commands</summary>
+<p><code>paintSky</code> “night” or “dawn” &nbsp; · &nbsp; <code>northernLights</code> 0–100 &nbsp; · &nbsp;
+<code>snowfall</code> 0–500 &nbsp; · &nbsp; <code>buildCabins</code> 1–9</p>
+<small>These commands run in the Winterhaven playground. Open saved programs here by pasting their text into the editor.</small></details>
+<script type="module">
+const $ = id => document.getElementById(id)
+const code = $('code'), out = $('out'), canvas = document.querySelector('canvas')
+const ctx = canvas.getContext('2d')
+ctx.scale(2,2)
+const backdrop = document.createElement('canvas')
+backdrop.width=1440
+backdrop.height=1080
+const g=backdrop.getContext('2d')
+g.scale(2,2)
+let flakes=[], paused=matchMedia('(prefers-reduced-motion: reduce)').matches
+function scene(dawn,snow,count,aurora){
+  let seed=123
+  const random=()=> (seed=seed*16807%2147483647)/2147483647
+  function poly(color,...points){
+    g.fillStyle=color
+    g.beginPath()
+    for(let i=0;i<points.length;i+=2) g.lineTo(points[i],points[i+1])
+    g.fill()
+  }
+  function dot(x,y,r,color){
+    g.fillStyle=color
+    g.beginPath()
+    g.arc(x,y,r,0,Math.PI*2)
+    g.fill()
+  }
+  function glow(x,y,r,color){
+    const light=g.createRadialGradient(x,y,0,x,y,r)
+    light.addColorStop(0,color)
+    light.addColorStop(1,'transparent')
+    dot(x,y,r,light)
+  }
+  const sky=g.createLinearGradient(0,0,0,350)
+  sky.addColorStop(0,dawn?'#684c87':'#0c153d')
+  sky.addColorStop(.7,dawn?'#ffad89':'#347898')
+  sky.addColorStop(1,dawn?'#ffe6b4':'#91e4de')
+  g.fillStyle=sky
+  g.fillRect(0,0,720,540)
+  if(!dawn) for(let i=0;i<155;i++) dot(random()*720,random()*220,random(), '#fff9')
+  // Layer translucent curtains behind the mountain ridges.
+  g.save()
+  g.globalCompositeOperation='screen'
+  for(let x=0;x<720;x++){
+    const y=116+31*Math.sin(x/85)+14*Math.cos(x/39)+6*Math.sin(x/17)
+    const beam=g.createLinearGradient(0,y-125,0,y+22)
+    beam.addColorStop(0,'#7262ff00')
+    beam.addColorStop(.5,'#9563ed55')
+    beam.addColorStop(.84,'#45fbd9')
+    beam.addColorStop(1,'#39efca00')
+    g.fillStyle=beam
+    g.globalAlpha=aurora/100*(.54+.16*Math.sin(x/40)+.075*Math.sin(x*.73))
+    g.fillRect(x,y-125,1,147)
+  }
+  g.restore()
+  glow(494,114,125,'#fff4cdab')
+  dot(494,114,32,'#fff3cd')
+  for(let i=-1;i<7;i++){
+    const x=i*132+54,y=114+random()*117
+    poly('#394c78',x-182,350,x,y,x+187,350)
+    poly('#21365d',x, y,x+187,350,x-23,350,x+15,y+72)
+    poly(dawn?'#ffd8cd':'#a3d4ec',x-52,y+(350-y)*.286,x,y,x+43,y+(350-y)*.23,x+7,y+26,x-18,y+57,x-15,y+31)
+  }
+  function pine(x,y,h,color){
+    for(let i=0;i<4;i++){
+      const w=h*(.1+i*.04), b=y-h*(.54-i*.18)
+      poly(color,x-w,b,x,b-h*.46,x+w,b)
+      poly('#abcde14d',x-w,b,x,b-h*.46,x-w*.35,b-h*.1)
+    }
+  }
+  for(let i=0;i<160;i++) pine(random()*720,360,45+random()*93,'#183858')
+  poly(dawn?'#daaabe':'#779dc2',0,316,720,355,720,540,0,540)
+  poly(dawn?'#ffe1d0':'#b3d6eb',0,401,720,321,720,540,0,540)
+  for(let i=0;i<count;i++){
+    const x=360+Math.ceil(i/2)*74*(i%2?1:-1),y=365+(i%3)*32
+    poly('#38557c66',x-37,y,x+38,y,x+106,y+19,x+21,y+14)
+    g.fillStyle='#492637'
+    g.fillRect(x+18,y-72,10,45)
+    poly('#693d44',x-35,y,x-35,y-36,x,y-70,x+35,y-36,x+35,y)
+    poly('#201c37',x-47,y-32,x,y-83,x+47,y-32,x+35,y-30,x,y-64,x-35,y-30)
+    poly('#f2eff6',x-48,y-37,x,y-86,x+48,y-37,x+34,y-40,x,y-75,x-34,y-40)
+    g.fillStyle='#321e2a'
+    g.fillRect(x-6,y-24,12,24)
+    for(let j=0;j<10;j++) dot(x+23+j**1.35,y-75-j*5,3+j*.75,'#f3e9fd20')
+    glow(x,y,66,'#ff9b3d99')
+    g.fillStyle='#ffe195'
+    for(const dx of [-25,-18,12,19]) g.fillRect(x+dx,y-26,5,14)
+    dot(x,y-45,5,'#ffdb85')
+    glow(x,y+7,36,'#ffbc5888')
+  }
+  for(const side of [0,720]) for(let i=0;i<9;i++) pine(side+(side?-1:1)*random()*54,550,90+random()*210,'#0b233c')
+  flakes=Array.from({length:snow},()=>[random()*720,random()*540,.5+random()*1.9])
+  draw()
+}
+function draw(){
+  ctx.drawImage(backdrop,0,0,720,540)
+  ctx.fillStyle='#ffffffbb'
+  for(const [x,y,r] of flakes){
+    ctx.beginPath()
+    ctx.arc(x,y,r,0,Math.PI*2)
+    ctx.fill()
+  }
+}
+let last=0
+function tick(now){
+  const dt=Math.min(50,now-last)
+  last=now
+  if(!paused && flakes.length){
+    for(const f of flakes){
+      f[1]=(f[1]+dt*f[2]*.032)%540
+      f[0]=(f[0]+720+dt*.016*Math.sin(now*.001+f[2]*6))%720
+    }
+    draw()
+  }
+  requestAnimationFrame(tick)
+}
+requestAnimationFrame(tick)
+function motion(){ $('motion').textContent=paused?'Resume snow':'Pause snow' }
+motion()
+$('motion').onclick=()=>{paused=!paused;motion()}
+const worker=new Worker('./otter-worker.mjs',{type:'module'})
+let id=0
+function run(){
+  $('stats').textContent=''
+  out.textContent='Running…'
+  worker.postMessage({id:++id,type:'village',source:code.value})
+}
+worker.onerror=()=>out.textContent='Worker unavailable. Serve the published bundle over HTTP.'
+worker.onmessage=({data})=>{
+  if(data.id!==id)return
+  const p=data.payload
+  if(!p?.ok){
+    out.textContent=data.error || p?.diagnostics?.map(d=>'Line '+d.line+' · '+d.message).join('\n') || 'Run failed'
+    return
+  }
+  const {sky,snow,cabins,aurora}=p.village
+  out.textContent=p.stdout || 'Scene rendered'
+  $('stats').textContent='C# / WebAssembly · '+p.stepsExecuted+' statements'
+  canvas.ariaLabel=sky+' landscape with '+cabins+' cabins and '+snow+' snowflakes'
+  scene(sky==='dawn',snow,cabins,aurora)
+}
+function example(sky,lights,snow,homes){
+  code.value='paintSky "'+sky+'"\nnorthernLights '+lights+'\nsnowfall '+snow+'\nbuildCabins '+homes
+  run()
+}
+$('dawn').onclick=()=>example('dawn',0,0,3)
+$('storm').onclick=()=>example('night',22,500,7)
+$('preview').onclick=()=>{
+  code.value=`# otter 1.1
+twice is x gives x times 2
+lots are 1 and 2 and 3 and 4 and 5
+lit are lots where it >= 2 map twice
+homes is count of lit
+buildCabins homes
+northernLights 90
+snowfall 120
+say lit`
+  run()
+}
+function openExample(){
+  if(location.hash==='#collections') $('preview').click()
+}
+window.addEventListener('hashchange',openExample)
+openExample()
+function download(name,url){
+  const a=document.createElement('a')
+  a.download=name
+  a.href=url
+  a.click()
+}
+$('save').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([code.value],{type:'text/plain'}))
+  download('winterhaven.ot',url)
+  setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
+$('photo').onclick=()=>download('winterhaven.png',canvas.toDataURL())
+$('run').onclick=run
+$('reset').onclick=()=>{code.value=code.defaultValue;run()}
+code.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')run()}
+if(!id)run()
+</script></html>
